@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException
+import uuid
+from fastapi import APIRouter
 from pydantic import BaseModel
 from typing import Optional
-from core.database import get_db_connection
+from core.database import execute_query, get_db_connection
 
 router = APIRouter(
     prefix="/api/users",
@@ -16,27 +17,33 @@ class UserSyncRequest(BaseModel):
 
 @router.post("/sync")
 async def sync_user(user: UserSyncRequest):
-    with get_db_connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute("SELECT id FROM users WHERE email = %s", (user.email,))
-            existing_user = cursor.fetchone()
+    conn = get_db_connection()
+    try:
+        cursor = execute_query(conn, "SELECT id FROM users WHERE email = %s", (user.email,))
+        existing_user = cursor.fetchone()
 
-            if existing_user:
-                cursor.execute(
-                    """
-                    UPDATE users 
-                    SET name = %s, profile_picture = %s, updated_at = NOW()
-                    WHERE email = %s
-                    """,
-                    (user.name, user.picture, user.email)
-                )
-            else:
-                cursor.execute(
-                    """
-                    INSERT INTO users (email, name, profile_picture)
-                    VALUES (%s, %s, %s)
-                    """,
-                    (user.email, user.name, user.picture)
-                )
+        if existing_user:
+            execute_query(
+                conn,
+                """
+                UPDATE users 
+                SET name = %s, profile_picture = %s, updated_at = CURRENT_TIMESTAMP
+                WHERE email = %s
+                """,
+                (user.name, user.picture, user.email)
+            )
+        else:
+            user_id = str(uuid.uuid4())
+            execute_query(
+                conn,
+                """
+                INSERT INTO users (id, email, name, profile_picture)
+                VALUES (%s, %s, %s, %s)
+                """,
+                (user_id, user.email, user.name, user.picture)
+            )
+        conn.commit()
+    finally:
+        conn.close()
     
-    return {"status": "success", "message": "User synchronized to Supabase"}
+    return {"status": "success", "message": "User synchronized"}

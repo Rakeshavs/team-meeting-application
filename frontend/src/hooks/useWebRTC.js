@@ -17,6 +17,15 @@ const ICE_SERVERS = {
     { urls: 'stun:stun.voiparound.com' },
     { urls: 'stun:stun.voipstunt.com' },
     { urls: 'stun:stun.vuse-beheer.nl' },
+    ...(import.meta.env.VITE_TURN_URL
+      ? [
+          {
+            urls: import.meta.env.VITE_TURN_URL,
+            username: import.meta.env.VITE_TURN_USERNAME || undefined,
+            credential: import.meta.env.VITE_TURN_CREDENTIAL || undefined,
+          },
+        ]
+      : []),
   ],
   iceCandidatePoolSize: 10,
 };
@@ -188,8 +197,8 @@ export function useWebRTC(roomId, options = {}) {
     });
   }, [autoJoin, roomId, sendSignalingMessage, startSessionTracking]);
 
-  const makingOffer = useRef(false);
-  const ignoreOffer = useRef(false);
+  const makingOffer = useRef({});
+  const ignoreOffer = useRef({});
 
   const createPeerConnection = useCallback((peerId, stream) => {
     if (peerConnections.current[peerId]) {
@@ -198,11 +207,12 @@ export function useWebRTC(roomId, options = {}) {
 
     console.log(`[WebRTC] Creating PeerConnection for ${peerId}`);
     const pc = new RTCPeerConnection(ICE_SERVERS);
+    pc.peerId = peerId;
     
     pc.onnegotiationneeded = async () => {
       try {
         console.log(`[WebRTC] Negotiation needed for ${peerId}`);
-        makingOffer.current = true;
+        makingOffer.current[peerId] = true;
         const offer = await pc.createOffer();
         if (pc.signalingState !== 'stable') return;
         await pc.setLocalDescription(offer);
@@ -214,7 +224,7 @@ export function useWebRTC(roomId, options = {}) {
       } catch (err) {
         console.error(`[WebRTC] Negotiation error for ${peerId}:`, err);
       } finally {
-        makingOffer.current = false;
+        makingOffer.current[peerId] = false;
       }
     };
 
@@ -252,8 +262,12 @@ export function useWebRTC(roomId, options = {}) {
       }));
     };
 
-    if (stream) {
-      stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+    const tracks = stream ? stream.getTracks() : [];
+    if (tracks.length > 0) {
+      tracks.forEach((track) => pc.addTrack(track, stream));
+    } else {
+      pc.addTransceiver('audio', { direction: 'recvonly' });
+      pc.addTransceiver('video', { direction: 'recvonly' });
     }
 
     peerConnections.current[peerId] = pc;
@@ -264,10 +278,34 @@ export function useWebRTC(roomId, options = {}) {
     const { type, sender, target, offer, answer, candidate, name } = data;
     const peerId = sender || data.client_id;
 
+    if (type === 'waiting-room-sync') {
+      setActiveJoinRequests(Array.isArray(data.requests) ? data.requests : []);
+      return;
+    }
+
+    if (type === 'admit' && (!target || target === clientId.current)) {
+      sessionStorage.setItem(`meeting_admitted_${roomId}`, 'true');
+      window.dispatchEvent(new CustomEvent('meeting-admitted', { detail: { roomId } }));
+      return;
+    }
+
+    if (type === 'deny' && (!target || target === clientId.current)) {
+      window.dispatchEvent(new CustomEvent('meeting-denied', { detail: { roomId } }));
+      return;
+    }
+
     // CRITICAL: Block self-signaling to prevent ghost connections
     if (!peerId || peerId === clientId.current) return;
     
     if (target && target !== clientId.current) return;
+
+    if (type === 'join-request') {
+      setActiveJoinRequests((prev) => {
+        if (prev.some((req) => req.id === peerId)) return prev;
+        return [...prev, { id: peerId, name: name || 'Participant' }];
+      });
+      return;
+    }
 
     try {
       const pc = createPeerConnection(peerId, stream);
@@ -285,10 +323,10 @@ export function useWebRTC(roomId, options = {}) {
 
         case 'offer': {
           const polite = !isHost.current;
-          const offerCollision = (makingOffer.current || pc.signalingState !== 'stable');
+          const offerCollision = (Boolean(makingOffer.current[peerId]) || pc.signalingState !== 'stable');
 
-          ignoreOffer.current = !polite && offerCollision;
-          if (ignoreOffer.current) {
+          ignoreOffer.current[peerId] = !polite && offerCollision;
+          if (ignoreOffer.current[peerId]) {
             console.log(`[WebRTC] Ignoring colliding offer from ${peerId}`);
             return;
           }
@@ -613,10 +651,12 @@ export function useWebRTC(roomId, options = {}) {
         setLocalStream(new MediaStream(localStream.getTracks()));
         
         // Update peer connections with the new track
-        Object.values(peerConnections.current).forEach(pc => {
+        Object.entries(peerConnections.current).forEach(([peerId, pc]) => {
           pc.addTrack(newTrack, localStream);
-          pc.createOffer().then(offer => pc.setLocalDescription(offer))
-            .then(() => sendSignalingMessage({ type: 'offer', target: pc.peerId, offer: pc.localDescription }));
+          pc.createOffer()
+            .then((offer) => pc.setLocalDescription(offer))
+            .then(() => sendSignalingMessage({ type: 'offer', target: pc.peerId || peerId, offer: pc.localDescription }))
+            .catch((err) => console.error('[WebRTC] Renegotiate video failed:', err));
         });
       } catch (err) {
         console.error("Failed to acquire video track:", err);
@@ -646,8 +686,12 @@ export function useWebRTC(roomId, options = {}) {
         // Force state update to refresh UI
         setLocalStream(new MediaStream(localStream.getTracks()));
 
-        Object.values(peerConnections.current).forEach(pc => {
+        Object.entries(peerConnections.current).forEach(([peerId, pc]) => {
           pc.addTrack(newTrack, localStream);
+          pc.createOffer()
+            .then((offer) => pc.setLocalDescription(offer))
+            .then(() => sendSignalingMessage({ type: 'offer', target: pc.peerId || peerId, offer: pc.localDescription }))
+            .catch((err) => console.error('[WebRTC] Renegotiate audio failed:', err));
         });
       } catch (err) {
         console.error("Failed to acquire audio track:", err);

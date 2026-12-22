@@ -1,11 +1,11 @@
 import os
+from pathlib import Path
 import psycopg2
 from dotenv import load_dotenv
 
-# Load the env we just created
-load_dotenv('c:/Users/medha/Downloads/shnoor/2nd project video call/21 aprilmonring/Meeting-Frontend-main (1)/Meeting-Frontend-main/meetings-hosting/shnoor-meetings-backend/.env')
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
-db_url = os.getenv("DATABASE_URL")
+db_url = os.getenv("DATABASE_URL") or ""
 print(f"Testing connection to: {db_url.split('@')[1] if '@' in db_url else 'Invalid URL'}")
 
 try:

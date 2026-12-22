@@ -32,10 +32,11 @@ CREATE TABLE IF NOT EXISTS participants (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     meeting_id UUID REFERENCES meetings(id) ON DELETE CASCADE,
     user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    name VARCHAR(255),
+    user_email VARCHAR(255),
     joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     left_at TIMESTAMP,
     role VARCHAR(50) DEFAULT 'participant',
-    UNIQUE (meeting_id, user_id),
     CHECK (role IN ('host', 'participant'))
 );
 

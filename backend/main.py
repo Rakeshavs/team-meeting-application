@@ -32,7 +32,7 @@ frontend_origins = [
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=frontend_origins or ["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -46,6 +46,10 @@ app.include_router(user.router)
 @app.get("/")
 async def root():
     return {"message": "Welcome to the Shnoor Meetings API"}
+
+@app.get("/api/health")
+async def health():
+    return {"status": "ok"}
 
 if __name__ == "__main__":
     host = os.getenv("BACKEND_HOST", "0.0.0.0")

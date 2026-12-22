@@ -30,6 +30,16 @@ def get_db_connection():
     conn.row_factory = sqlite3.Row
     return conn
 
+def execute_query(conn, query: str, params: tuple = ()):
+    if isinstance(conn, sqlite3.Connection):
+        query = query.replace("%s", "?")
+        if "RETURNING" in query:
+            query = query.split("RETURNING")[0].strip()
+
+    cursor = conn.cursor()
+    cursor.execute(query, params)
+    return cursor
+
 def init_db():
     if not SCHEMA_PATH.exists():
         print(f"Warning: Database schema file not found at {SCHEMA_PATH}")
@@ -44,16 +54,36 @@ def init_db():
         if isinstance(conn, sqlite3.Connection):
             print("Initializing local SQLite database...")
             sqlite_schema = """
+            CREATE TABLE IF NOT EXISTS users (
+                id TEXT PRIMARY KEY,
+                email TEXT UNIQUE NOT NULL,
+                name TEXT,
+                profile_picture TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
             CREATE TABLE IF NOT EXISTS meetings (
                 id TEXT PRIMARY KEY,
                 room_id TEXT UNIQUE NOT NULL,
                 title TEXT,
                 description TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                is_active INTEGER DEFAULT 1,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS participants (
+                id TEXT PRIMARY KEY,
+                meeting_id TEXT REFERENCES meetings(id) ON DELETE CASCADE,
+                user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+                name TEXT,
+                user_email TEXT,
+                joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                left_at TIMESTAMP,
+                role TEXT DEFAULT 'participant'
             );
             CREATE TABLE IF NOT EXISTS calendar_events (
                 id TEXT PRIMARY KEY,
-                meeting_id TEXT REFERENCES meetings(id),
+                meeting_id TEXT REFERENCES meetings(id) ON DELETE CASCADE,
                 title TEXT NOT NULL,
                 description TEXT,
                 start_time TIMESTAMP NOT NULL,

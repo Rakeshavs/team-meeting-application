@@ -15,6 +15,7 @@ export default function MeetingHeader({ onOpenChatbot, toggleSidebar }) {
   const [expandedPicker, setExpandedPicker] = useState(null);
   const [meetingPreferences, setMeetingPreferences] = useState(getMeetingPreferences);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
   const user = JSON.parse(localStorage.getItem('user') || 'null');
 
   useEffect(() => {
@@ -148,8 +149,14 @@ export default function MeetingHeader({ onOpenChatbot, toggleSidebar }) {
                 className="w-10 h-10 bg-emerald-600 rounded-full flex items-center justify-center border-2 border-white shadow-sm cursor-pointer overflow-hidden"
                 onClick={() => setIsProfileOpen((prev) => !prev)}
               >
-                {user?.picture ? (
-                  <img src={user.picture} alt={user.name || 'User'} className="w-full h-full object-cover" />
+                {user?.picture && !avatarError ? (
+                  <img
+                    src={user.picture}
+                    alt={user.name || 'User'}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarError(true)}
+                    className="w-full h-full object-cover"
+                  />
                 ) : (
                   <User size={20} className="text-white" />
                 )}
@@ -158,9 +165,15 @@ export default function MeetingHeader({ onOpenChatbot, toggleSidebar }) {
               {isProfileOpen && (
                 <div className="absolute right-0 top-12 w-72 rounded-[2rem] border border-gray-200 bg-white p-6 shadow-xl">
                   <div className="flex items-center gap-3">
-                    <div className="h-12 w-12 rounded-full bg-emerald-600 overflow-hidden flex items-center justify-center">
-                      {user?.picture ? (
-                        <img src={user.picture} alt={user.name || 'User'} className="w-full h-full object-cover" />
+                    <div className="h-12 w-12 rounded-full bg-emerald-600 overflow-hidden flex items-center justify-center shrink-0">
+                      {user?.picture && !avatarError ? (
+                        <img
+                          src={user.picture}
+                          alt={user.name || 'User'}
+                          referrerPolicy="no-referrer"
+                          onError={() => setAvatarError(true)}
+                          className="w-full h-full object-cover"
+                        />
                       ) : (
                         <User size={22} className="text-white" />
                       )}
