@@ -40,6 +40,9 @@ CREATE TABLE IF NOT EXISTS participants (
     CHECK (role IN ('host', 'participant'))
 );
 
+ALTER TABLE participants ADD COLUMN IF NOT EXISTS name VARCHAR(255);
+ALTER TABLE participants ADD COLUMN IF NOT EXISTS user_email VARCHAR(255);
+
 CREATE TABLE IF NOT EXISTS calendar_events (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     meeting_id UUID REFERENCES meetings(id) ON DELETE CASCADE,
