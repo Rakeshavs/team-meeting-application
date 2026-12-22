@@ -47,18 +47,21 @@
    ```
 
 2. **Environment Configuration**:
-   Ensure `backend/.env` exists with:
+   Create `backend/.env` (see `backend/.env.example`):
    ```env
-   DATABASE_URL=your_postgresql_url
-   SUPABASE_URL=your_supabase_api_url
-   SUPABASE_ANON_KEY=your_supabase_anon_key
+   # Leave DATABASE_URL empty to use local SQLite (local_storage.db),
+   # or set your PostgreSQL / Supabase connection string:
+   DATABASE_URL=
+   FRONTEND_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+   BACKEND_HOST=0.0.0.0
+   BACKEND_PORT=8000
    ```
 
 3. **Launch Server**:
    ```bash
    python main.py
    ```
-   *Starting on `http://127.0.0.1:8000`*
+   *Starting on `http://127.0.0.1:8000` (health check at `GET /api/health`)*
 
 ---
 
@@ -71,9 +74,15 @@
    ```
 
 2. **Environment Configuration**:
-   Update `frontend/.env` (or `api.js`):
+   Create `frontend/.env` (see `frontend/.env.example`):
    ```env
-   VITE_API_BASE_URL=http://localhost:8000
+   VITE_API_BASE_URL=http://127.0.0.1:8000
+   VITE_WS_BASE_URL=ws://127.0.0.1:8000
+   VITE_GOOGLE_CLIENT_ID=your_google_oauth_client_id
+   # Optional TURN relay for restrictive NATs/firewalls:
+   # VITE_TURN_URL=turn:your-turn-server:3478
+   # VITE_TURN_USERNAME=
+   # VITE_TURN_CREDENTIAL=
    ```
 
 3. **Launch Application**:
@@ -98,11 +107,14 @@
 ### 1. Backend (Web Service)
 - Build Command: `pip install -r requirements.txt`
 - Start Command: `uvicorn main:app --host 0.0.0.0 --port $PORT`
-- Env Vars: `ALLOWED_ORIGINS` = Your frontend URL.
+- Env Vars:
+  - `FRONTEND_ORIGINS` = Your deployed frontend URL (comma-separated if multiple)
+  - `DATABASE_URL` = Your PostgreSQL / Supabase connection string (optional; falls back to local SQLite if omitted)
 
 ### 2. Frontend (Static Site)
-- Build Command: `npm run build`
+- Build Command: `npm install && npm run build`
 - Publish Directory: `dist`
+- Env Vars: `VITE_API_BASE_URL`, `VITE_WS_BASE_URL`, `VITE_GOOGLE_CLIENT_ID`
 - **Critical**: Set rewrite rules for SPA (`/*` -> `/index.html`).
 
 ---
