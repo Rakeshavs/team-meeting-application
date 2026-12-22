@@ -25,10 +25,12 @@ function App() {
 
     window.addEventListener('storage', syncUser);
     window.addEventListener('focus', syncUser);
+    window.addEventListener('auth-changed', syncUser);
 
     return () => {
       window.removeEventListener('storage', syncUser);
       window.removeEventListener('focus', syncUser);
+      window.removeEventListener('auth-changed', syncUser);
     };
   }, []);
 
@@ -43,7 +45,7 @@ function App() {
         <Route path="/calls" element={<ProtectedRoute><CallsPage /></ProtectedRoute>} />
         <Route path="/left-meeting/:id" element={<ProtectedRoute><LeftMeetingPage /></ProtectedRoute>} />
         <Route path="/contact" element={<Contact />} />
-      
+        <Route path="*" element={<Navigate to={user ? '/' : '/login'} replace />} />
       </Routes>
     </Router>
   );

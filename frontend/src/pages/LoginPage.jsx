@@ -18,6 +18,7 @@ export default function LoginPage() {
 
   const persistUser = async (userData) => {
     localStorage.setItem('user', JSON.stringify(userData));
+    window.dispatchEvent(new Event('auth-changed'));
 
     try {
       await saveUser(userData);
@@ -36,7 +37,7 @@ export default function LoginPage() {
     };
 
     await persistUser(userData);
-    window.location.href = '/';
+    navigate('/', { replace: true });
   };
 
   const handleLogin = async (event) => {
@@ -55,7 +56,7 @@ export default function LoginPage() {
     };
 
     await persistUser(userData);
-    navigate('/');
+    navigate('/', { replace: true });
   };
 
   return (

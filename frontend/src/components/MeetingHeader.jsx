@@ -2,6 +2,7 @@ import { Menu, HelpCircle, MessageSquare, Settings, Grid, User, X, Info, Monitor
 import { format } from 'date-fns';
 import { useEffect, useMemo, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { googleLogout } from '@react-oauth/google';
 import { getMeetingPreferences, getTranslator, saveMeetingPreferences } from '../utils/meetingUtils';
 
 export default function MeetingHeader({ onOpenChatbot, toggleSidebar }) {
@@ -78,8 +79,15 @@ export default function MeetingHeader({ onOpenChatbot, toggleSidebar }) {
   ];
 
   const handleLogout = () => {
-    localStorage.removeItem("user");
-    window.location.href = "/login";
+    try {
+      googleLogout();
+    } catch (e) {
+      console.debug('Google logout skipped:', e);
+    }
+    localStorage.removeItem('user');
+    window.dispatchEvent(new Event('auth-changed'));
+    setIsProfileOpen(false);
+    navigate('/login', { replace: true });
   };
 
   return (
